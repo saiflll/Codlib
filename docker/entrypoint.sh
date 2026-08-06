@@ -9,6 +9,14 @@ sleep 1
 
 nyxedit &
 
+# Wait for the window, then maximize it so it fills the virtual screen
+for i in $(seq 1 20); do
+  if DISPLAY=:1 wmctrl -r "NyxEdit" -b add,maximized_vert,maximized_horz 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+
 sleep 2
 
 if [ -n "$NOVNC_PASSWORD" ]; then

@@ -11,7 +11,7 @@ services:
       - "6080:6080"
     environment:
       NOVNC_PASSWORD: "changeme"
-      NYXEDIT_RES: "1400x900x24"
+      NYXEDIT_RES: "1600x1000x24"
     volumes:
       - nyxedit-work:/home/nyx
 

@@ -7,6 +7,7 @@ ENV NYXEDIT_RES=1400x900x24
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     xvfb fluxbox x11vnc novnc websockify \
+    wmctrl x11-utils \
     wget curl ca-certificates sudo \
     tini \
     && rm -rf /var/lib/apt/lists/*
