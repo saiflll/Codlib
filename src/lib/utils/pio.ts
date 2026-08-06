@@ -134,8 +134,14 @@ export function getFilteredBoards(state: PioState): string[] {
 }
 
 export const PIO_SCRIPTS = {
-  antigravity: { cmd: "powershell", args: ["-c", "Invoke-Expression (Invoke-RestMethod https://raw.githubusercontent.com/antigravity/cli/main/install.ps1)"] },
-  opencode: { cmd: "powershell", args: ["-c", "Invoke-Expression (Invoke-RestMethod https://raw.githubusercontent.com/opencode-ai/cli/main/install.ps1)"] },
+  antigravity: {
+    win: { cmd: "powershell", args: ["-c", "Invoke-Expression (Invoke-RestMethod https://raw.githubusercontent.com/antigravity/cli/main/install.ps1)"] },
+    nix: { cmd: "bash", args: ["-c", "curl -fsSL https://raw.githubusercontent.com/antigravity/cli/main/install.sh | bash"] },
+  },
+  opencode: {
+    win: { cmd: "powershell", args: ["-c", "Invoke-Expression (Invoke-RestMethod https://raw.githubusercontent.com/opencode-ai/cli/main/install.ps1)"] },
+    nix: { cmd: "bash", args: ["-c", "curl -fsSL https://opencode.ai/install | bash"] },
+  },
 };
 
 export function initPioProjectWithBoard(board: string, primaryCwd: string, state: PioState, addLog: (msg: string) => void): void {

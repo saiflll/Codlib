@@ -29,8 +29,14 @@
   });
 
   // CWD tracking per terminal
+  const DEFAULT_CWD = (() => {
+    const isWin = navigator.userAgent.toLowerCase().includes("win");
+    return isWin
+      ? "C:\\Users\\Lenovo\\Documents\\dev\\NyxEdit"
+      : "/home";
+  })();
   let cwds = $state<Record<string, string>>({
-    "term-1": "C:\\Users\\Lenovo\\Documents\\dev\\NyxEdit",
+    "term-1": DEFAULT_CWD,
   });
   let inputBuffers = $state<Record<string, string>>({});
 
@@ -63,14 +69,15 @@
   function resolvePath(cwd: string, target: string): string {
     const trimmed = target.trim().replace(/^["']|["']$/g, "");
     if (trimmed.includes(":\\") || trimmed.startsWith("/")) return trimmed;
-    const parts = cwd.split("\\");
-    for (const p of trimmed.replace(/\//g, "\\").split("\\")) {
+    const sep = trimmed.includes("/") ? "/" : "\\";
+    const parts = cwd.split(/[\\/]/);
+    for (const p of trimmed.split(sep)) {
       if (!p || p === ".") continue;
       if (p === "..") {
         if (parts.length > 1) parts.pop();
       } else parts.push(p);
     }
-    return parts.join("\\");
+    return parts.join(sep);
   }
 
   function handleCommand(termId: string, line: string) {
@@ -78,7 +85,7 @@
     if (trimmed.startsWith("cd ") || trimmed.startsWith("cd\t")) {
       const target = trimmed.slice(trimmed.startsWith("cd ") ? 3 : 2).trim();
       if (target) {
-        const currentCwd = cwds[termId] || "C:\\";
+        const currentCwd = cwds[termId] || DEFAULT_CWD;
         const resolved = resolvePath(currentCwd, target);
         cwds[termId] = resolved;
         if (termId === primaryTerminalId()) {

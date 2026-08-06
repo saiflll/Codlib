@@ -30,10 +30,11 @@
   import { initIdle } from "$lib/idle.svelte";
   import { getActiveTerminalSession } from "$lib/utils/terminal";
 
-  type TabType = "file" | "settings" | "setup" | "terminal" | "preview" | "browser" | "ssh_session" | "api_client" | "db_query";
+  type TabType = "file" | "settings" | "setup" | "terminal" | "preview" | "browser" | "ssh_session" | "api_client" | "db_query" | "dozzle";
   type SidebarView = "files" | "search" | "ssh" | "postman" | "mqtt" | "platformio" | "extensions" | "database" | null;
 
   let proxyPort = $state(0);
+  let dozzleUrl = $state("http://localhost:8080");
 
   let tabs = $state<Tab[]>([
     { id: "tab-term", type: "terminal", label: "Terminal" },
@@ -48,6 +49,7 @@
     requestId?: string; // for api_client tabs
     initialCommand?: string; // for terminal tabs
     connectionId?: string; // for db_query tabs
+    dozzleUrl?: string; // for dozzle tabs
   };
 
   // ─── Sidebar ───────────────────────────────────
@@ -550,6 +552,7 @@
     { id: "settings", label: "Settings", desc: "Open settings tab", action: () => openSettingsTab() },
     { id: "new-term", label: "New Terminal Tab", desc: "Add a new terminal tab", action: () => addTab("terminal") },
     { id: "new-editor", label: "New Editor Tab", desc: "Add a new editor tab", action: () => addTab("file") },
+    { id: "dozzle", label: "Open Docker Logs", desc: "View container logs via Dozzle", action: () => { const existing = tabs.find(t => t.type === "dozzle"); if (existing) activeTabId = existing.id; else addTab("dozzle", { dozzleUrl }); } },
     { id: "close-all", label: "Close All Tabs", desc: "Close all open tabs", action: () => closeAllTabs() },
     { id: "minimize", label: "Minimize Window", action: () => minimizeWindow() },
     { id: "maximize", label: "Toggle Maximize Window", action: () => toggleMaximizeWindow() },
@@ -593,7 +596,8 @@
       icon: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`,
       action: () => {
         const entry = ctxFilePath!;
-        const dir = entry.includes(".") ? entry.substring(0, entry.lastIndexOf("\\")) : entry;
+        const lastSep = Math.max(entry.lastIndexOf("\\"), entry.lastIndexOf("/"));
+        const dir = entry.includes(".") && lastSep >= 0 ? entry.substring(0, lastSep) : entry;
         const isWin = navigator.userAgent.toLowerCase().includes("win");
         invoke("pty_write", { sessionId: getActiveTerminalSession(), data: `cd "${dir}"${isWin ? "\r" : "\n"}` }).catch(() => {});
         primaryCwd = dir;
@@ -788,8 +792,9 @@
         { type: "preview", icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>`, label: "Preview" },
         { type: "browser", icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 9h18M8 3c4 4 4 14 0 18M16 3c-4 4-4 14 0 18"/></svg>`, label: "Browser" },
         { type: "file", icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>`, label: "Editor" },
+        { type: "dozzle", icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="14" rx="2"/><line x1="7" y1="11" x2="17" y2="11"/><line x1="7" y1="15" x2="17" y2="15"/><line x1="7" y1="7" x2="7" y2="7.01"/></svg>`, label: "Docker Logs (Dozzle)" },
       ] as item}
-        <button class="add-menu-item" onclick={() => addTab(item.type as TabType)}>
+        <button class="add-menu-item" onclick={() => addTab(item.type as TabType, item.type === "dozzle" ? { dozzleUrl } : {})}>
           <span class="add-menu-icon">{@html item.icon}</span>
           <span>{item.label}</span>
         </button>
@@ -1069,6 +1074,16 @@
             </div>
           {:else if tab.type === "browser"}
             <InternalBrowser id={tab.id} active={activeTabId === tab.id} initialUrl={tab.browserUrl || "https://www.google.com"} />
+          {:else if tab.type === "dozzle"}
+            <div class="preview-wrap">
+              <div class="preview-toolbar">
+                <input class="preview-input" bind:value={tab.dozzleUrl} placeholder="http://localhost:8080" aria-label="Dozzle URL" />
+                <button class="preview-open-btn" onclick={() => openShell(tab.dozzleUrl ?? dozzleUrl)} title="Open in Browser">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                </button>
+              </div>
+              <iframe class="preview-frame" src={tab.dozzleUrl ?? dozzleUrl} title="Docker Logs"></iframe>
+            </div>
           {:else if tab.type === "settings"}
             <Settings />
           {:else if tab.type === "ssh_session"}
@@ -1095,9 +1110,11 @@
     <div class="sb-left">
       {#if primaryCwd}
         <div class="path-breadcrumb">
-          {#each primaryCwd.split("\\") as seg, i}
-            {#if i > 0}<span class="path-sep">&gt;</span>{/if}
-            <span class="path-seg" class:path-seg-last={i === primaryCwd.split("\\").length - 1}>{seg}</span>
+          {#each primaryCwd.split(/[\\/]/) as seg}
+            {#if seg}
+              <span class="path-seg">{seg}</span>
+              <span class="path-sep">&gt;</span>
+            {/if}
           {/each}
         </div>
       {:else}
