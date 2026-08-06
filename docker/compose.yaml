@@ -1,0 +1,19 @@
+services:
+  nyxedit:
+    build:
+      context: .
+      args:
+        NYXEDIT_DEB: NyxEdit_1.3.0_amd64_ubuntu-22.04.deb
+    image: nyxedit-server:1.3.3
+    container_name: nyxedit-server
+    restart: unless-stopped
+    ports:
+      - "6080:6080"
+    environment:
+      NOVNC_PASSWORD: "changeme"
+      NYXEDIT_RES: "1400x900x24"
+    volumes:
+      - nyxedit-work:/home/nyx
+
+volumes:
+  nyxedit-work:
