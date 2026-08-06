@@ -4,7 +4,7 @@ mod modules;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-use modules::{db, fs, pio, proxy, pty, secrets, ssh, tunnel};
+use modules::{db, fs, password, proxy, pty, secrets, ssh, tunnel};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -26,6 +26,11 @@ pub fn run() {
             secrets::secrets_set,
             secrets::secrets_delete,
             secrets::secrets_get_all,
+            // App password commands
+            password::app_password_status,
+            password::app_password_set,
+            password::app_password_verify,
+            password::app_password_remove,
             fs::workspace_set_root,
             fs::fs_list_dir,
             fs::fs_read_file,
@@ -75,13 +80,6 @@ pub fn run() {
             db::db_list_databases,
             db::db_list_tables,
             db::db_get_columns,
-            // PlatformIO commands
-            pio::pio_detect,
-            pio::pio_install,
-            pio::pio_init,
-            pio::pio_run,
-            pio::pio_list_boards,
-            pio::pio_home,
             // Cloudflare Tunnel + Access commands
             tunnel::tunnel_status,
             tunnel::tunnel_install,

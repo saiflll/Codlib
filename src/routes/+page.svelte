@@ -1,4 +1,4 @@
-<script lang="ts">
+﻿<script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -21,6 +21,7 @@
   import DatabaseClient from "$lib/components/DatabaseClient.svelte";
   import SSHExplorer from "$lib/components/SSHExplorer.svelte";
   import TunnelPanel from "$lib/components/TunnelPanel.svelte";
+  import LockScreen from "$lib/components/LockScreen.svelte";
   import {
     currentDir, addToast, activeSshProfile, activeFile, fileContent,
     loadWorkspace, workspaceFolders
@@ -32,7 +33,7 @@
   import { getActiveTerminalSession } from "$lib/utils/terminal";
 
   type TabType = "file" | "settings" | "setup" | "terminal" | "preview" | "browser" | "ssh_session" | "api_client" | "db_query" | "dozzle" | "tunnel";
-  type SidebarView = "files" | "search" | "ssh" | "postman" | "mqtt" | "platformio" | "extensions" | "database" | null;
+  type SidebarView = "files" | "search" | "ssh" | "postman" | "mqtt" | "extensions" | "database" | null;
 
   let proxyPort = $state(0);
   let dozzleUrl = $state("http://localhost:8080");
@@ -53,15 +54,14 @@
     dozzleUrl?: string; // for dozzle tabs
   };
 
-  // ─── Sidebar ───────────────────────────────────
+  // 鈹€鈹€鈹€ Sidebar 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let sidebarView = $state<SidebarView>("files");
   let workspaceMode = $state<"explorer" | "git" | "ssh_explorer">("explorer");
   let sidebarWidth = $state(220);
 
-  let activityViews = $state<("files" | "search" | "ssh" | "postman" | "mqtt" | "platformio" | "extensions" | "database")[]>([
+  let activityViews = $state<("files" | "search" | "ssh" | "postman" | "mqtt" | "extensions" | "database")[]>([
     "files",
     "search",
-    "platformio",
     "database",
     "postman",
     "mqtt",
@@ -92,11 +92,11 @@
     e.preventDefault();
   }
 
-  // ─── Primary CWD (from terminal) ──────────────
+  // 鈹€鈹€鈹€ Primary CWD (from terminal) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let primaryCwd = $state("");
   let activeFilePath = $state("");
 
-  // ─── App Logs ─────────────────────────────────
+  // 鈹€鈹€鈹€ App Logs 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let logs = $state<{ time: string; msg: string; type: string }[]>([]);
   let showLogs = $state(false);
   function addLog(msg: string, type = "info") {
@@ -107,7 +107,7 @@
   // Import logger dengan cleanup otomatis
   import { createLogger } from "$lib/utils/tabHelpers";
 
-  // ─── Network ──────────────────────────────────
+  // 鈹€鈹€鈹€ Network 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let pingGithub = $state<number | null>(null);
   let isOnline = $state(true);
   let signalBars = $derived(!isOnline || pingGithub === null ? 0 : pingGithub < 150 ? 4 : pingGithub < 300 ? 3 : pingGithub < 600 ? 2 : 1);
@@ -146,12 +146,30 @@
     // Check GitHub latency once on start
     checkGithubLatency();
 
+    // Check app lock
+    checkAppLock();
+
     return () => {
       if (cleanupConsole) cleanupConsole();
     };
   });
 
-  // ─── Clock ────────────────────────────────────
+  // ─── App lock ────────────────────────────────
+  let locked = $state(false);
+  let lockChecking = $state(true);
+
+  async function checkAppLock() {
+    try {
+      const status = await invoke<{ enabled: boolean }>("app_password_status");
+      locked = status.enabled;
+    } catch {
+      locked = false;
+    } finally {
+      lockChecking = false;
+    }
+  }
+
+  // 鈹€鈹€鈹€ Clock 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let now = $state(new Date());
   $effect(() => {
     const id = setInterval(() => { now = new Date(); }, 1000);
@@ -159,21 +177,7 @@
   });
   import { fmtTime, log, err } from "$lib/utils/helpers";
 
-  // ─── Platform IO ──────────────────────────────
-  import { createPioState, checkPio, installPio, initPioProject, runPioTarget, openPioHome, getFilteredBoards, PIO_SCRIPTS, initPioProjectWithBoard } from "$lib/utils/pio";
-
-  let pioState = $state(createPioState());
-
-  // PIO initial check (only once; consolidated polling handles periodic refresh)
-  let pioCheckedOnce = false;
-  $effect(() => {
-    if (!pioCheckedOnce) {
-      pioCheckedOnce = true;
-      checkPio(true, pioState, addLog).catch(() => {});
-    }
-  });
-
-  // ─── Extensions ──────────────────────────────
+  // 鈹€鈹€鈹€ Extensions 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   import { loadExtensions, saveExtensions, applyExtensionTheme, removeExtensionTheme, addExtensionFromUrl, removeExtension, toggleExtension, type Extension } from "$lib/utils/extensions";
 
   let extensions = $state<Extension[]>([]);
@@ -184,7 +188,7 @@
   // Load extensions on init
   extensions = loadExtensions();
 
-  // ─── Tab labels & icons (moved to utils) ──────
+  // 鈹€鈹€鈹€ Tab labels & icons (moved to utils) 鈹€鈹€鈹€鈹€鈹€鈹€
   import { TAB_LABELS, TAB_ICONS, createTabId, generateTabLabel } from "$lib/utils/tabHelpers";
 
   function normalizeUrl(url: string): string {
@@ -193,7 +197,7 @@
     return "https://" + url;
   }
 
-  // ─── Tab management ───────────────────────────
+  // 鈹€鈹€鈹€ Tab management 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let addMenuOpen = $state(false);
   let nyxMenuOpen = $state(false);
 
@@ -318,7 +322,7 @@
 
   const activeTab = $derived(tabs.find((t) => t.id === activeTabId));
 
-  // ─── File open → create tab ──────────────────
+  // 鈹€鈹€鈹€ File open 鈫?create tab 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   const BINARY_EXTS = new Set([
     "png","jpg","jpeg","gif","webp","bmp","ico","tiff","avif",
     "svg",
@@ -424,7 +428,7 @@
     activeTabId = id;
   }
 
-  // ─── Custom Window Controls ───────────────────
+  // 鈹€鈹€鈹€ Custom Window Controls 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   const appWindow = getCurrentWindow();
   function minimizeWindow() {
     log("Minimizing window...");
@@ -524,21 +528,21 @@
     });
   }
 
-  // ─── CWD from terminal ────────────────────────
+  // 鈹€鈹€鈹€ CWD from terminal 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   function onTerminalCwdChange(cwd: string) {
     primaryCwd = cwd;
     currentDir.set(cwd);
     log(`Working directory: ${cwd}`);
   }
 
-  // ─── Sidebar ──────────────────────────────────
+  // 鈹€鈹€鈹€ Sidebar 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   import { SIDEBAR_LABELS } from "$lib/utils/ssh";
 
   function toggleSidebar(view: SidebarView) {
     sidebarView = sidebarView === view ? null : view;
   }
 
-  // ─── Command Palette ──────────────────────────
+  // 鈹€鈹€鈹€ Command Palette 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let showCommandPalette = $state(false);
 
   type Cmd = { id: string; label: string; desc?: string; icon?: string; action: () => void };
@@ -561,7 +565,7 @@
     { id: "close-window", label: "Close Window", action: () => closeWindow() },
   ]);
 
-  // ─── Tab Context Menu ─────────────────────────
+  // 鈹€鈹€鈹€ Tab Context Menu 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let ctxTabId = $state<string | null>(null);
   let ctxX = $state(0);
   let ctxY = $state(0);
@@ -581,7 +585,7 @@
     ctxOpen = true;
   }
 
-  // ─── File Context Menu ─────────────────────────
+  // 鈹€鈹€鈹€ File Context Menu 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let ctxFilePath = $state<string | null>(null);
   let ctxFileX = $state(0);
   let ctxFileY = $state(0);
@@ -615,7 +619,7 @@
     ctxFileOpen = true;
   }
 
-  // ─── Keyboard Shortcuts ────────────────────────
+  // 鈹€鈹€鈹€ Keyboard Shortcuts 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   function handleGlobalKeydown(e: KeyboardEvent) {
     let shortcuts = {
       sidebar: { ctrl: true, alt: false, shift: false, key: "b" },
@@ -665,7 +669,7 @@
     }
   }
 
-  // ─── Resize ───────────────────────────────────
+  // 鈹€鈹€鈹€ Resize 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
   let isResizing = $state(false);
   let resizeStartX = $state(0);
   let resizeStartWidth = $state(260);
@@ -696,7 +700,7 @@
 <div class="workspace">
   <!-- Custom Background Backdrop -->
   <div class="workspace-backdrop"></div>
-  <!-- ═══ TAB BAR ═══ -->
+  <!-- 鈺愨晲鈺?TAB BAR 鈺愨晲鈺?-->
   <header class="tab-bar" onmousedown={handleHeaderMousedown}>
     <!-- Left tools -->
     <div class="tab-bar-left">
@@ -805,7 +809,7 @@
     </div>
   {/if}
 
-  <!-- ═══ BODY ═══ -->
+  <!-- 鈺愨晲鈺?BODY 鈺愨晲鈺?-->
   <div class="body">
     <!-- Activity Bar -->
     <nav class="activity-bar">
@@ -832,8 +836,6 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             {:else if view === "mqtt"}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
-            {:else if view === "platformio"}
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12h6M12 9v6"/><path d="M7.5 7.5l9 9M7.5 16.5l9-9"/></svg>
             {:else if view === "extensions"}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
             {:else if view === "database"}
@@ -897,110 +899,6 @@
             }} />
           {:else if sidebarView === "mqtt"}
             <MQTTClient />
-          {:else if sidebarView === "platformio"}
-            <div class="pio-sidebar">
-              <div class="pio-status-bar" style="display: flex; justify-content: space-between; align-items: center; width: 100%; box-sizing: border-box;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  {#if pioState.busy || pioState.installing}
-                    <span class="pio-spinner"></span>
-                  {/if}
-                  <span class="pio-status-text" class:pio-installed={pioState.status.installed} class:pio-not-installed={!pioState.status.installed}>
-                    {#if pioState.statusMsg}
-                      {pioState.statusMsg}
-                    {:else if pioState.status.installed}
-                      {pioState.status.version || "PlatformIO ready"}
-                    {:else if pioState.status.error}
-                      Error checking PlatformIO
-                    {:else}
-                      Checking...
-                    {/if}
-                  </span>
-                </div>
-                <button class="tool-btn" onclick={() => checkPio(true, pioState, addLog)} title="Recheck PlatformIO" style="padding: 2px;">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-                </button>
-              </div>
-
-              {#if !pioState.status.installed && !pioState.busy}
-                <div class="pio-section pio-install-section">
-                  <div class="pio-install-info">
-                    <svg width="32" height="32" viewBox="0 0 48 48" fill="none">
-                      <circle cx="24" cy="24" r="22" stroke="currentColor" stroke-width="2" fill="none"/>
-                      <path d="M16 28l8-12 8 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                      <line x1="24" y1="16" x2="24" y2="36" stroke="currentColor" stroke-width="2"/>
-                      <circle cx="24" cy="24" r="6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-dasharray="3 3"/>
-                    </svg>
-                    <span>PlatformIO is not installed</span>
-                    <span class="pio-detail">Python required. Will install via pip.</span>
-                    {#if pioState.status.python}
-                      <span class="pio-detail pio-py-ok">&#10003; {pioState.status.python}</span>
-                    {:else}
-                      <span class="pio-detail pio-py-missing">&#10007; Python not found</span>
-                    {/if}
-                  </div>
-                  <button class="pio-install-btn" onclick={() => installPio(pioState, addLog)} disabled={pioState.installing || !pioState.status.python}>
-                    {pioState.installing ? "Installing..." : "Install PlatformIO"}
-                  </button>
-                </div>
-              {/if}
-
-              {#if pioState.status.installed}
-                <div class="pio-section">
-                  <div class="pio-section-title">QUICK ACCESS</div>
-                  <button class="pio-item" onclick={() => openPioHome(primaryCwd).catch((e) => addLog(`PlatformIO Home: ${e}`, "error"))}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18"/><circle cx="7" cy="6" r=".5" fill="currentColor"/></svg>
-                    <span>Open PlatformIO Home</span>
-                  </button>
-                  <button class="pio-item" onclick={() => runPioTarget("build", primaryCwd, pioState, addLog)}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                    <span>Build</span>
-                  </button>
-                  <button class="pio-item" onclick={() => runPioTarget("upload", primaryCwd, pioState, addLog)}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                    <span>Upload</span>
-                  </button>
-                  <button class="pio-item" onclick={() => runPioTarget("clean", primaryCwd, pioState, addLog)}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
-                    <span>Clean</span>
-                  </button>
-                  <button class="pio-item" onclick={() => addTab("terminal", { label: "Serial Monitor", initialCommand: "pio device monitor" })}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-                    <span>Serial Monitor</span>
-                  </button>
-                </div>
-
-                <div class="pio-section">
-                  <div class="pio-section-title">INIT PROJECT</div>
-                  <div class="pio-init-row">
-                    <input class="pio-init-input" bind:value={pioState.initPath} placeholder={primaryCwd || "Project path..."} />
-                    <button class="pio-init-btn" onclick={() => initPioProject(undefined, primaryCwd, pioState, addLog)} disabled={pioState.busy}>Init</button>
-                  </div>
-                </div>
-
-                <div class="pio-section">
-                  <div class="pio-section-title">BOARDS ({pioState.boards.length})</div>
-                  <div class="pio-board-search">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input type="text" bind:value={pioState.boardSearch} placeholder="Search boards..." class="pio-search-input" />
-                  </div>
-                  <div class="pio-boards-list">
-                    {#each getFilteredBoards(pioState) as board}
-                      <button class="pio-item pio-board" onclick={() => initPioProjectWithBoard(board, primaryCwd, pioState, addLog)}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="6" x2="15" y2="6"/><line x1="12" y1="2" x2="12" y2="6"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="17" r="1"/><circle cx="15" cy="17" r="1"/></svg>
-                        <span>{board}</span>
-                      </button>
-                    {:else}
-                      {#if pioState.boardSearch}
-                        <div class="pio-no-results">No boards match "{pioState.boardSearch}"</div>
-                      {/if}
-                    {/each}
-                    {#if !pioState.boardSearch && pioState.boards.length > pioState.boardLimit}
-                      <div class="pio-no-results">Showing {pioState.boardLimit} of {pioState.boards.length} boards</div>
-                    {/if}
-                  </div>
-                </div>
-              {/if}
-            </div>
           {:else if sidebarView === "extensions"}
             <div class="ext-sidebar">
               <div class="ext-input-row">
@@ -1110,7 +1008,7 @@
     </main>
   </div>
 
-  <!-- ═══ STATUS BAR ═══ -->
+  <!-- 鈺愨晲鈺?STATUS BAR 鈺愨晲鈺?-->
   <footer class="status-bar">
     <div class="sb-left">
       {#if primaryCwd}
@@ -1180,17 +1078,20 @@
     </div>
   {/if}
 
-  <!-- ═══ GLOBAL COMPONENTS ═══ -->
+  <!-- 鈺愨晲鈺?GLOBAL COMPONENTS 鈺愨晲鈺?-->
   <Toast />
   <ContextMenu open={ctxOpen} x={ctxX} y={ctxY} items={contextMenuItems} onclose={() => (ctxOpen = false)} />
   <ContextMenu open={ctxFileOpen} x={ctxFileX} y={ctxFileY} items={fileContextItems} onclose={() => (ctxFileOpen = false)} />
   <CommandPalette open={showCommandPalette} commands={commandItems} onclose={() => (showCommandPalette = false)} />
+  {#if locked && !lockChecking}
+    <LockScreen onUnlock={() => { locked = false; }} onChangePassword={openSettingsTab} />
+  {/if}
 </div>
 
 <style>
   .workspace { display:flex; flex-direction:column; height:100vh; width:100vw; background:var(--bg-primary); color:var(--text-primary); overflow:hidden; }
 
-  /* ═══ TAB BAR ═══ */
+  /* 鈺愨晲鈺?TAB BAR 鈺愨晲鈺?*/
   .tab-bar {
     display:flex; align-items:center; min-height:34px; background:var(--glass-bg, var(--bg-secondary));
     border-bottom:1px solid var(--glass-border, var(--border-primary)); flex-shrink:0; user-select:none; padding:2px 4px; gap:4px; position:relative;
@@ -1221,7 +1122,7 @@
   .win-ctrl:hover { color:var(--text-primary); background:var(--bg-hover); }
   .win-close:hover { color:var(--accent-red); background:color-mix(in srgb, var(--accent-red) 12%, transparent); }
 
-  /* Tab wrap — horizontal scroll, hidden scrollbar (seperti Brave) */
+  /* Tab wrap 鈥?horizontal scroll, hidden scrollbar (seperti Brave) */
   .tab-wrap {
     display:flex; flex-wrap:nowrap; align-items:center; gap:2px; flex:1; min-width:0;
     overflow-x:auto; white-space:nowrap; scrollbar-width:none; -ms-overflow-style:none;
@@ -1270,7 +1171,7 @@
   .add-menu-item:hover { background:var(--bg-hover); }
   .add-menu-icon { display:flex; }
 
-  /* ═══ BODY ═══ */
+  /* 鈺愨晲鈺?BODY 鈺愨晲鈺?*/
   .body { flex:1; display:flex; overflow:hidden; }
 
   .activity-bar { width:var(--activity-bar-width); display:flex; flex-direction:column; align-items:center; background:var(--bg-secondary); border-right:1px solid var(--border-primary); padding:4px 0; flex-shrink:0; gap:2px; }
@@ -1351,42 +1252,6 @@
     opacity: 1;
   }
 
-  /* Platform IO */
-  .pio-sidebar { display:flex; flex-direction:column; height:100%; overflow-y:auto; font-size:var(--font-size); }
-  .pio-status-bar { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--border-subtle); }
-  .pio-status-text { font-size:var(--fs-11); font-weight:500; }
-  .pio-installed { color:var(--accent-green); }
-  .pio-not-installed { color:var(--accent-yellow); }
-  .pio-spinner { width:12px; height:12px; border:2px solid var(--border-subtle); border-top-color:var(--accent-blue); border-radius:50%; animation:pioSpin 0.6s linear infinite; }
-  @keyframes pioSpin { to{transform:rotate(360deg)} }
-  .pio-section { padding:8px 0; border-bottom:1px solid var(--border-subtle); }
-  .pio-section:last-child { border-bottom:none; }
-  .pio-section-title { font-size:var(--fs-10); font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.8px; padding:0 12px 6px; }
-  .pio-item { display:flex; align-items:center; gap:8px; width:100%; padding:5px 12px; border:none; background:none; color:var(--text-primary); font-size:var(--font-size); cursor:pointer; transition:all 0.1s ease; }
-  .pio-item:hover { background:var(--bg-hover); color:var(--accent-blue); }
-  .pio-board { font-size:var(--fs-11); color:var(--text-secondary); }
-  .pio-board-search { display:flex; align-items:center; gap:6px; padding:2px 12px 6px; color:var(--text-muted); }
-  .pio-search-input { flex:1; background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:4px; padding:3px 6px; font-size:var(--fs-10); min-width:0; }
-  .pio-search-input:focus { outline:none; border-color:var(--accent-blue); }
-  .pio-no-results { padding:8px 12px; font-size:var(--fs-10); color:var(--text-muted); text-align:center; font-style:italic; }
-  /* Install section */
-  .pio-install-section { display:flex; flex-direction:column; gap:10px; padding:16px 12px; align-items:center; }
-  .pio-install-info { display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; color:var(--text-secondary); font-size:var(--font-size); }
-  .pio-detail { font-size:var(--fs-10); color:var(--text-muted); }
-  .pio-py-ok { color:var(--accent-green); }
-  .pio-py-missing { color:var(--accent-red); }
-  .pio-install-btn { padding:7px 20px; border:1.5px solid var(--accent-blue); border-radius:6px; background:transparent; color:var(--accent-blue); font-size:var(--font-size); cursor:pointer; transition:all 0.15s ease; }
-  .pio-install-btn:hover:not(:disabled) { background:var(--accent-blue); color:#fff; }
-  .pio-install-btn:disabled { opacity:0.5; cursor:default; }
-  /* Init project */
-  .pio-init-row { display:flex; gap:4px; padding:0 12px; }
-  .pio-init-input { flex:1; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:4px; padding:4px 8px; font-size:var(--fs-11); color:var(--text-primary); font-family:monospace; min-width:0; }
-  .pio-init-input:focus { outline:none; border-color:var(--accent-blue); }
-  .pio-init-btn { padding:4px 12px; border:1px solid var(--accent-blue); border-radius:4px; background:transparent; color:var(--accent-blue); font-size:var(--fs-11); cursor:pointer; transition:all 0.15s ease; flex-shrink:0; }
-  .pio-init-btn:hover:not(:disabled) { background:var(--accent-blue); color:#fff; }
-  .pio-init-btn:disabled { opacity:0.5; cursor:default; }
-  .pio-boards-list { max-height:280px; overflow-y:auto; }
-
   /* Extensions sidebar */
   .ext-sidebar { display:flex; flex-direction:column; height:100%; overflow-y:auto; font-size:var(--font-size); padding:8px; gap:6px; }
   .ext-input-row { display:flex; gap:4px; }
@@ -1428,7 +1293,7 @@
   .preview-start-input { background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:5px; padding:6px 10px; font-size:var(--fs-13); font-family:monospace; width:280px; }
   .preview-start-input:focus { outline:none; border-color:var(--accent-blue); }
 
-  /* ═══ STATUS BAR ═══ */
+  /* 鈺愨晲鈺?STATUS BAR 鈺愨晲鈺?*/
   .status-bar { display:flex; align-items:center; justify-content:space-between; height:var(--status-bar-height); padding:0 8px; background:var(--bg-secondary); border-top:1px solid var(--border-primary); font-size:var(--fs-11); color:var(--text-muted); flex-shrink:0; user-select:none; }
   .sb-left { display:flex; align-items:center; gap:4px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; }
   .path-breadcrumb { display:flex; align-items:center; gap:0; }
@@ -1483,7 +1348,7 @@
     position: relative;
     background: transparent !important;
   }
-  .sidebar, .tab-bar, .status-bar, .activity-bar, .pm-sidebar, .ext-sidebar, .pio-sidebar, .float-panel, .settings-tabs,
+  .sidebar, .tab-bar, .status-bar, .activity-bar, .pm-sidebar, .ext-sidebar, .float-panel, .settings-tabs,
   .workspace-area, .sidebar-body, .sidebar-workspace-content {
     background: var(--glass-bg, var(--bg-secondary)) !important;
     backdrop-filter: blur(var(--glass-blur, 12px));

@@ -42,20 +42,24 @@
 
   // Sync workspace → terminal: when cwd prop changes externally, send cd
   $effect(() => {
-    if (cwd && cwd !== prevCwd && terminalIds.length > 0) {
+    if (cwd && cwd !== prevCwd) {
+      prevCwd = cwd;
       const primaryId = primaryTerminalId();
       if (primaryId && sessions[primaryId]) {
-        const isWin = navigator.userAgent.toLowerCase().includes("win");
-        invoke("pty_write", {
-          sessionId: sessions[primaryId],
-          data: `cd "${cwd}"${isWin ? "\r" : "\n"}`,
-        }).catch(() => {});
-        cwds[primaryId] = cwd;
-        cwds = { ...cwds };
+        sendCd(primaryId, sessions[primaryId], cwd);
       }
-      prevCwd = cwd;
     }
   });
+
+  function sendCd(termId: string, sessionId: string, dir: string) {
+    const isWin = navigator.userAgent.toLowerCase().includes("win");
+    invoke("pty_write", {
+      sessionId,
+      data: `cd "${dir}"${isWin ? "\r" : "\n"}`,
+    }).catch(() => {});
+    cwds[termId] = dir;
+    cwds = { ...cwds };
+  }
 
   function primaryTerminalId(): string | null {
     if (terminalIds.length === 0) return null;
@@ -121,6 +125,13 @@
     sessions = { ...sessions };
     // Notify parent (used by private terminal to mark session as restricted)
     onSessionCreated(sessionId);
+
+    // Sync this new terminal to the current workspace folder
+    if (cwd && cwd !== cwds[id]) {
+      setTimeout(() => {
+        if (sessions[id]) sendCd(id, sessionId, cwd);
+      }, 300);
+    }
 
     // Run initial command if it is the primary terminal session
     if (id === primaryTerminalId() && initialCommand) {

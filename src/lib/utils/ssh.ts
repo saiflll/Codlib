@@ -97,7 +97,6 @@ export const SIDEBAR_LABELS: Record<string, string> = {
   ssh: "SSH Tree",
   postman: "API Client",
   mqtt: "MQTT Client",
-  platformio: "Platform IO",
   extensions: "Extensions",
   database: "Database Client",
 };

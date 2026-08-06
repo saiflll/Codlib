@@ -39,6 +39,8 @@ ssh-key = "0.6"
 mimalloc = "0.1"
 flate2 = "1"
 tar = "0.4"
+sha2 = "0.10"
+rand = "0.8"
 
 # Database connectivity
 sqlx = { version = "0.7", features = ["runtime-tokio", "postgres", "mysql", "sqlite", "chrono", "uuid"] }

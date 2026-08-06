@@ -3,7 +3,7 @@
   import { activeTerminalSessionId, addToast } from "../stores.svelte";
   import { THEMES, FONTS, getStoredTheme, getStoredFont, getStoredFontSize, applyTheme, applyFont, applyFontSize } from "$lib/themes";
 
-  type Tab = "appearance" | "engine" | "workspace" | "about";
+  type Tab = "appearance" | "engine" | "workspace" | "security" | "about";
   type RuntimeStatus = "unknown" | "checking" | "installed" | "missing";
   type Runtime = { id: string; name: string; description: string; command: string };
 
@@ -13,6 +13,70 @@
   let currentFontSize = $state(getStoredFontSize());
   let terminalId = $state<string | null>(null);
   let saved = $state("");
+
+  let passEnabled = $state(false);
+  let passCurrent = $state("");
+  let passNew = $state("");
+  let passConfirm = $state("");
+  let passBusy = $state(false);
+
+  $effect(() => {
+    invoke<{ enabled: boolean }>("app_password_status").then((r) => passEnabled = r.enabled).catch(() => passEnabled = false);
+  });
+
+  async function changePassword() {
+    if (!passNew || passNew !== passConfirm) {
+      addToast("Passwords do not match", "error");
+      return;
+    }
+    if (passNew.length < 4) {
+      addToast("Password must be at least 4 characters", "error");
+      return;
+    }
+    passBusy = true;
+    try {
+      if (passEnabled && passCurrent) {
+        const ok = await invoke<boolean>("app_password_verify", { password: passCurrent });
+        if (!ok) {
+          addToast("Current password is incorrect", "error");
+          passBusy = false;
+          return;
+        }
+      }
+      await invoke("app_password_set", { password: passNew });
+      passEnabled = true;
+      passCurrent = "";
+      passNew = "";
+      passConfirm = "";
+      addToast("App password saved", "success");
+    } catch {
+      addToast("Failed to save password", "error");
+    }
+    passBusy = false;
+  }
+
+  async function removePassword() {
+    passBusy = true;
+    try {
+      if (passEnabled && passCurrent) {
+        const ok = await invoke<boolean>("app_password_verify", { password: passCurrent });
+        if (!ok) {
+          addToast("Current password is incorrect", "error");
+          passBusy = false;
+          return;
+        }
+      }
+      await invoke("app_password_remove");
+      passEnabled = false;
+      passCurrent = "";
+      passNew = "";
+      passConfirm = "";
+      addToast("App password removed", "success");
+    } catch {
+      addToast("Failed to remove password", "error");
+    }
+    passBusy = false;
+  }
 
   let gatewayUrl = $state(localStorage.getItem("nyxedit-9router-url") || "http://127.0.0.1:20128/v1");
   let gatewayKey = $state(localStorage.getItem("nyxedit-9router-key") || "");
@@ -71,6 +135,7 @@
     <button class:active={tab === "appearance"} onclick={() => tab = "appearance"}>Appearance</button>
     <button class:active={tab === "engine"} onclick={() => tab = "engine"}>AI Engine</button>
     <button class:active={tab === "workspace"} onclick={() => tab = "workspace"}>Workspace</button>
+    <button class:active={tab === "security"} onclick={() => tab = "security"}>Security</button>
     <button class:active={tab === "about"} onclick={() => tab = "about"}>About</button>
   </nav>
 
@@ -107,7 +172,6 @@
         </div>
         <button class="primary" onclick={saveWorkspace}>Save Workspace Policy</button>
       </section>
-      <section class="card pio-card"><div><h3>PlatformIO</h3><p>Use the PlatformIO sidebar and “Open PlatformIO Home” for the official interface.</p></div></section>
     {:else if tab === "appearance"}
       <header><h2>Appearance</h2><p>Editor theme and typography.</p></header>
       <section class="card">
@@ -115,6 +179,20 @@
         <label>Font<select bind:value={currentFont} onchange={() => applyFont(currentFont)}>{#each FONTS as font}<option value={font.value}>{font.label}</option>{/each}</select></label>
         <label>Font size <span>{currentFontSize}px</span><input type="range" min="9" max="24" bind:value={currentFontSize} oninput={() => applyFontSize(currentFontSize)} /></label>
         <pre style:font-family={currentFont} style:font-size={`${currentFontSize}px`}>const nyx = "lightweight";</pre>
+      </section>
+    {:else if tab === "security"}
+      <header><h2>Security</h2><p>Protect this NyxEdit instance with an app password shown on startup.</p></header>
+      <section class="card pass-card">
+        <div class="pass-status">
+          <span class={passEnabled ? "ok" : "bad"}>{passEnabled ? "Enabled" : "Disabled"}</span>
+        </div>
+        {#if passEnabled}<label>Current password<input type="password" bind:value={passCurrent} placeholder="Current password" /></label>{/if}
+        <label>New password<input type="password" bind:value={passNew} placeholder="At least 4 characters" /></label>
+        <label>Confirm new password<input type="password" bind:value={passConfirm} placeholder="Repeat new password" /></label>
+        <div class="actions">
+          <button class="primary" onclick={changePassword} disabled={passBusy}>{passEnabled ? "Change Password" : "Set Password"}</button>
+          {#if passEnabled}<button onclick={removePassword} disabled={passBusy}>Remove Password</button>{/if}
+        </div>
       </section>
     {:else}
       <header><h2>NyxEdit</h2><p>AI-native IoT workshop built with Tauri, Rust and Svelte.</p></header>
@@ -125,5 +203,5 @@
 </div>
 
 <style>
-  .settings-lite{height:100%;display:flex;flex-direction:column;background:var(--bg-primary);color:var(--text-primary);overflow:hidden}.tabs{height:44px;display:flex;gap:4px;align-items:end;padding:0 14px;border-bottom:1px solid var(--border-primary);background:var(--bg-secondary);flex-shrink:0}.tabs button{height:36px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-muted);cursor:pointer;font-size:var(--fs-11);font-weight:600}.tabs button:hover{color:var(--text-primary)}.tabs button.active{color:var(--accent-blue);border-bottom-color:var(--accent-blue)}.content{width:min(880px,calc(100% - 32px));margin:0 auto;padding:24px 0 48px;overflow-y:auto}header{margin-bottom:18px}h2,h3,p{margin:0}h2{font-size:var(--fs-18);margin-bottom:5px}h3{font-size:var(--fs-12)}header p,.card p,.note{color:var(--text-muted);font-size:var(--fs-11);line-height:1.55}.card{padding:16px;background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:10px}.route-card{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}.card label{display:flex;flex-direction:column;gap:6px;color:var(--text-secondary);font-size:var(--fs-10);font-weight:600}input,textarea,select{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-surface);color:var(--text-primary);font:inherit;outline:none}input:focus,textarea:focus,select:focus{border-color:var(--accent-blue)}button{font:inherit}.primary,.actions button{padding:8px 12px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-surface);color:var(--text-secondary);cursor:pointer;white-space:nowrap}.primary{border-color:var(--accent-blue);background:var(--accent-blue);color:#fff}.flow{margin:12px 0;padding:10px 14px;border-radius:7px;background:color-mix(in srgb,var(--accent-blue) 8%,transparent);color:var(--accent-blue);font-family:monospace;font-size:var(--fs-11);text-align:center}.runtime-list{display:grid;gap:9px}.runtime{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:center}.runtime h3{margin-bottom:4px}.runtime>span{font-size:var(--fs-10);color:var(--text-muted)}.runtime>span.ok{color:var(--accent-green)}.runtime>span.bad{color:var(--accent-red)}.actions{display:flex;gap:6px}.note{margin:12px 2px}.workspace-card{display:grid;gap:14px}.checks{display:flex;gap:20px;flex-wrap:wrap}.checks label{flex-direction:row;align-items:center}.checks input{width:auto}.pio-card{margin-top:12px}.pio-card h3{margin-bottom:4px}pre{padding:16px;border-radius:7px;background:var(--bg-primary);color:var(--accent-green);overflow:auto}.about{display:grid;gap:10px}.saved{position:fixed;right:20px;bottom:34px;padding:9px 14px;border-radius:7px;background:var(--accent-green);color:#08130d;font-size:var(--fs-11);font-weight:700}@media(max-width:760px){.route-card{grid-template-columns:1fr}.runtime{grid-template-columns:1fr}.actions{justify-content:flex-start}.tabs{overflow-x:auto}.tabs button{padding:0 9px}}
+  .settings-lite{height:100%;display:flex;flex-direction:column;background:var(--bg-primary);color:var(--text-primary);overflow:hidden}.tabs{height:44px;display:flex;gap:4px;align-items:end;padding:0 14px;border-bottom:1px solid var(--border-primary);background:var(--bg-secondary);flex-shrink:0}.tabs button{height:36px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-muted);cursor:pointer;font-size:var(--fs-11);font-weight:600}.tabs button:hover{color:var(--text-primary)}.tabs button.active{color:var(--accent-blue);border-bottom-color:var(--accent-blue)}.content{width:min(880px,calc(100% - 32px));margin:0 auto;padding:24px 0 48px;overflow-y:auto}header{margin-bottom:18px}h2,h3,p{margin:0}h2{font-size:var(--fs-18);margin-bottom:5px}h3{font-size:var(--fs-12)}header p,.card p,.note{color:var(--text-muted);font-size:var(--fs-11);line-height:1.55}.card{padding:16px;background:var(--bg-secondary);border:1px solid var(--border-primary);border-radius:10px}.pass-status{display:flex;align-items:center;margin-bottom:10px}.pass-status span{padding:4px 10px;border-radius:6px;font-size:var(--fs-10);font-weight:600}.pass-status .ok{color:var(--accent-green);background:color-mix(in srgb,var(--accent-green) 12%,transparent)}.pass-status .bad{color:var(--accent-yellow);background:color-mix(in srgb,var(--accent-yellow) 12%,transparent)}.pass-card .actions{margin-top:10px;display:flex;gap:8px}.route-card{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}.card label{display:flex;flex-direction:column;gap:6px;color:var(--text-secondary);font-size:var(--fs-10);font-weight:600}input,textarea,select{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-surface);color:var(--text-primary);font:inherit;outline:none}input:focus,textarea:focus,select:focus{border-color:var(--accent-blue)}button{font:inherit}.primary,.actions button{padding:8px 12px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-surface);color:var(--text-secondary);cursor:pointer;white-space:nowrap}.primary{border-color:var(--accent-blue);background:var(--accent-blue);color:#fff}.flow{margin:12px 0;padding:10px 14px;border-radius:7px;background:color-mix(in srgb,var(--accent-blue) 8%,transparent);color:var(--accent-blue);font-family:monospace;font-size:var(--fs-11);text-align:center}.runtime-list{display:grid;gap:9px}.runtime{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:center}.runtime h3{margin-bottom:4px}.runtime>span{font-size:var(--fs-10);color:var(--text-muted)}.runtime>span.ok{color:var(--accent-green)}.runtime>span.bad{color:var(--accent-red)}.actions{display:flex;gap:6px}.note{margin:12px 2px}.workspace-card{display:grid;gap:14px}.checks{display:flex;gap:20px;flex-wrap:wrap}.checks label{flex-direction:row;align-items:center}.checks input{width:auto}pre{padding:16px;border-radius:7px;background:var(--bg-primary);color:var(--accent-green);overflow:auto}.about{display:grid;gap:10px}.saved{position:fixed;right:20px;bottom:34px;padding:9px 14px;border-radius:7px;background:var(--accent-green);color:#08130d;font-size:var(--fs-11);font-weight:700}@media(max-width:760px){.route-card{grid-template-columns:1fr}.runtime{grid-template-columns:1fr}.actions{justify-content:flex-start}.tabs{overflow-x:auto}.tabs button{padding:0 9px}}
 </style>

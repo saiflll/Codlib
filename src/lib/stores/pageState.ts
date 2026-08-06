@@ -7,7 +7,7 @@ export type TabType =
 
 export type SidebarView = 
   | "files" | "search" | "ssh" | "postman" | "mqtt" 
-  | "platformio" | "extensions" | "database" | null;
+  | "extensions" | "database" | null;
 
 export type WorkspaceMode = "explorer" | "git" | "ssh_explorer";
 
@@ -36,8 +36,8 @@ export const sidebarView: Writable<SidebarView> = writable("files");
 export const workspaceMode: Writable<WorkspaceMode> = writable("explorer");
 export const sidebarWidth: Writable<number> = writable(220);
 
-export const activityViews: Writable<Array<"files" | "search" | "ssh" | "postman" | "mqtt" | "platformio" | "extensions" | "database">> = writable([
-  "files", "search", "platformio", "database", "postman", "mqtt", "ssh", "extensions"
+export const activityViews: Writable<Array<"files" | "search" | "ssh" | "postman" | "mqtt" | "extensions" | "database">> = writable([
+  "files", "search", "database", "postman", "mqtt", "ssh", "extensions"
 ]);
 
 // === FLOATING PANELS ===
@@ -57,29 +57,6 @@ export const logs: Writable<LogEntry[]> = writable([]);
 
 // === CLOCK ===
 export const now: Writable<Date> = writable(new Date());
-
-// === PLATFORM IO ===
-export interface PioResult {
-  success: boolean;
-  output: string;
-  error: string | null;
-}
-
-export interface PioStatus {
-  installed: boolean;
-  version: string | null;
-  python: string | null;
-  error?: string;
-}
-
-export const pioStatus: Writable<PioStatus> = writable({ installed: false, version: null, python: null });
-export const pioBoards: Writable<string[]> = writable([]);
-export const pioBusy: Writable<boolean> = writable(false);
-export const pioInstalling: Writable<boolean> = writable(false);
-export const pioInitPath: Writable<string> = writable("");
-export const pioStatusMsg: Writable<string> = writable("");
-export const pioBoardSearch: Writable<string> = writable("");
-export const pioBoardLimit: Writable<number> = writable(50);
 
 // === EXTENSIONS ===
 export interface Extension {
