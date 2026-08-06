@@ -23,6 +23,7 @@ RUN useradd -m -s /bin/bash nyx && mkdir -p /home/nyx/.config
 USER nyx
 
 COPY --chown=nyx:nyx entrypoint.sh /entrypoint.sh
+COPY index.html /index.html
 RUN chmod +x /entrypoint.sh
 
 EXPOSE 6080 5900

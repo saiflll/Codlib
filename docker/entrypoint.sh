@@ -17,7 +17,11 @@ else
   x11vnc -display :1 -forever -shared -bg -rfbport 5900 -nopw
 fi
 
-websockify --web=/usr/share/novnc --wrap-mode=ignore 0.0.0.0:6080 localhost:5900 &
+mkdir -p /tmp/novnc-web
+cp -r /usr/share/novnc/* /tmp/novnc-web/
+cp /index.html /tmp/novnc-web/index.html
+
+websockify --web=/tmp/novnc-web --wrap-mode=ignore 0.0.0.0:6080 localhost:5900 &
 NOVNC_PID=$!
 
 cleanup() {
