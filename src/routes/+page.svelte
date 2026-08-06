@@ -20,6 +20,7 @@
   import MQTTClient from "$lib/components/MQTTClient.svelte";
   import DatabaseClient from "$lib/components/DatabaseClient.svelte";
   import SSHExplorer from "$lib/components/SSHExplorer.svelte";
+  import TunnelPanel from "$lib/components/TunnelPanel.svelte";
   import {
     currentDir, addToast, activeSshProfile, activeFile, fileContent,
     loadWorkspace, workspaceFolders
@@ -30,7 +31,7 @@
   import { initIdle } from "$lib/idle.svelte";
   import { getActiveTerminalSession } from "$lib/utils/terminal";
 
-  type TabType = "file" | "settings" | "setup" | "terminal" | "preview" | "browser" | "ssh_session" | "api_client" | "db_query" | "dozzle";
+  type TabType = "file" | "settings" | "setup" | "terminal" | "preview" | "browser" | "ssh_session" | "api_client" | "db_query" | "dozzle" | "tunnel";
   type SidebarView = "files" | "search" | "ssh" | "postman" | "mqtt" | "platformio" | "extensions" | "database" | null;
 
   let proxyPort = $state(0);
@@ -553,6 +554,7 @@
     { id: "new-term", label: "New Terminal Tab", desc: "Add a new terminal tab", action: () => addTab("terminal") },
     { id: "new-editor", label: "New Editor Tab", desc: "Add a new editor tab", action: () => addTab("file") },
     { id: "dozzle", label: "Open Docker Logs", desc: "View container logs via Dozzle", action: () => { const existing = tabs.find(t => t.type === "dozzle"); if (existing) activeTabId = existing.id; else addTab("dozzle", { dozzleUrl }); } },
+    { id: "tunnel", label: "Open Cloudflare Tunnel", desc: "Manage Cloudflare Tunnel + Access (Google auth)", action: () => { const existing = tabs.find(t => t.type === "tunnel"); if (existing) activeTabId = existing.id; else addTab("tunnel"); } },
     { id: "close-all", label: "Close All Tabs", desc: "Close all open tabs", action: () => closeAllTabs() },
     { id: "minimize", label: "Minimize Window", action: () => minimizeWindow() },
     { id: "maximize", label: "Toggle Maximize Window", action: () => toggleMaximizeWindow() },
@@ -793,6 +795,7 @@
         { type: "browser", icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 9h18M8 3c4 4 4 14 0 18M16 3c-4 4-4 14 0 18"/></svg>`, label: "Browser" },
         { type: "file", icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>`, label: "Editor" },
         { type: "dozzle", icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="14" rx="2"/><line x1="7" y1="11" x2="17" y2="11"/><line x1="7" y1="15" x2="17" y2="15"/><line x1="7" y1="7" x2="7" y2="7.01"/></svg>`, label: "Docker Logs (Dozzle)" },
+        { type: "tunnel", icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>`, label: "Cloudflare Tunnel" },
       ] as item}
         <button class="add-menu-item" onclick={() => addTab(item.type as TabType, item.type === "dozzle" ? { dozzleUrl } : {})}>
           <span class="add-menu-icon">{@html item.icon}</span>
@@ -1086,6 +1089,8 @@
             </div>
           {:else if tab.type === "settings"}
             <Settings />
+          {:else if tab.type === "tunnel"}
+            <TunnelPanel />
           {:else if tab.type === "ssh_session"}
             <SSHSession
               profile={tab.sshProfile}

@@ -4,7 +4,7 @@ mod modules;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-use modules::{db, fs, pio, proxy, pty, secrets, ssh};
+use modules::{db, fs, pio, proxy, pty, secrets, ssh, tunnel};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -82,6 +82,16 @@ pub fn run() {
             pio::pio_run,
             pio::pio_list_boards,
             pio::pio_home,
+            // Cloudflare Tunnel + Access commands
+            tunnel::tunnel_status,
+            tunnel::tunnel_install,
+            tunnel::tunnel_save_config,
+            tunnel::tunnel_start,
+            tunnel::tunnel_stop,
+            tunnel::cf_verify_token,
+            tunnel::cf_list_idps,
+            tunnel::cf_create_app,
+            tunnel::cf_create_policy,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

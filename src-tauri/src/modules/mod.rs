@@ -5,6 +5,7 @@ pub mod platform;
 pub mod security;
 pub mod terminal;
 pub use platform::pio;
+pub use platform::tunnel;
 pub use security::proxy;
 pub use security::secrets;
 pub use terminal::pty;

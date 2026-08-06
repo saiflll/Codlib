@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
-use crate::modules::{db, fs, proxy, pty, secrets, ssh};
+use crate::modules::{db, fs, proxy, pty, secrets, ssh, tunnel};
 
 pub fn configure_app(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     let proxy_state = Arc::new(Mutex::new(proxy::ProxyState::new(Arc::new(Mutex::new(
@@ -21,5 +21,6 @@ pub fn configure_app(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<taur
         .manage(db::DbManager::new())
         .manage(fs::WorkspaceState::new())
         .manage(secrets::SecretsState::default())
+        .manage(tunnel::TunnelManager::new())
         .manage(proxy_state)
 }
