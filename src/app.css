@@ -1,0 +1,98 @@
+:root {
+  --bg-primary: #050508;
+  --bg-secondary: #0c0c12;
+  --bg-surface: #12121c;
+  --bg-elevated: #181826;
+  --bg-hover: #222235;
+
+  --border-primary: #2a2a3d;
+  --border-subtle: #161622;
+
+  --text-primary: #ffffff;
+  --text-secondary: #e2e4f0;
+  --text-muted: #8f92a3;
+
+  --accent-blue: #ff3366;
+  --accent-indigo: #6366f1;
+  --accent-purple: #a78bfa;
+  --accent-green: #40d080;
+  --accent-emerald: #34d399;
+  --accent-red: #ff4060;
+  --accent-orange: #fb923c;
+  --accent-yellow: #ff9640;
+  --accent-cyan: #22d3ee;
+  --accent-pink: #f472b6;
+
+  --particle-0: #ff3366;
+  --particle-1: #6366f1;
+  --particle-2: #22d3ee;
+  --particle-3: #34d399;
+  --particle-4: #f472b6;
+
+  --sidebar-width: 220px;
+  --activity-bar-width: 36px;
+  --header-height: 36px;
+  --status-bar-height: 24px;
+  --bottom-panel-height: 200px;
+
+  --font-size: 12px;
+  --fs-8: calc(var(--font-size) - 4px);
+  --fs-9: calc(var(--font-size) - 3px);
+  --fs-9-5: calc(var(--font-size) - 2.5px);
+  --fs-10: calc(var(--font-size) - 2px);
+  --fs-11: calc(var(--font-size) - 1px);
+  --fs-13: calc(var(--font-size) + 1px);
+  --fs-14: calc(var(--font-size) + 2px);
+  --fs-16: calc(var(--font-size) + 4px);
+  --fs-18: calc(var(--font-size) + 6px);
+  --fs-20: calc(var(--font-size) + 8px);
+  --fs-22: calc(var(--font-size) + 10px);
+  --fs-24: calc(var(--font-size) + 12px);
+
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-size: var(--font-size);
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #app {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+::selection {
+  background: var(--accent-blue);
+  color: var(--bg-primary);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--bg-hover);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-blue);
+}
+
+button {
+  font-family: inherit;
+}
+input, textarea, select {
+  font-family: inherit;
+}
