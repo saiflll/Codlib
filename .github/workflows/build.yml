@@ -88,7 +88,17 @@ jobs:
       - name: Collect installer files
         run: |
           mkdir -p release-assets
-          find . -type f \( -name "*.msi" -o -name "*.exe" -o -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" \) -exec cp {} release-assets/ \;
+          for dir in installer-*; do
+            if [ -d "$dir" ]; then
+              platform="${dir#installer-}"
+              find "$dir" -type f \( -name "*.msi" -o -name "*.exe" -o -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" \) | while read -r f; do
+                name="$(basename "$f")"
+                base="${name%.*}"
+                ext="${name##*.}"
+                cp "$f" "release-assets/${base}_${platform}.${ext}"
+              done
+            fi
+          done
           echo "Files to upload:"
           ls -la release-assets/
 
